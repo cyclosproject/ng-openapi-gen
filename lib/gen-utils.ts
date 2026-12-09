@@ -36,6 +36,9 @@ export function pathOperations(pathItem: any, opPath = '', logger?: Logger): Pat
     .filter(method => pathItem[method])
     .map(method => ({ method, spec: pathItem[method], additional: false }));
   for (const method of Object.keys(pathItem.additionalOperations || {})) {
+    if (!pathItem.additionalOperations[method]) {
+      continue;
+    }
     const lower = method.toLowerCase();
     if (HTTP_METHODS.includes(lower)) {
       logger?.warn(`Ignoring '${method}' in additionalOperations of '${opPath}': it must be declared by the '${lower}' field.`);

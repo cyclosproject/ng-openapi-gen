@@ -190,7 +190,8 @@ export class Operation {
     const result: Content[] = [];
     if (desc) {
       for (const type of Object.keys(desc)) {
-        const mediaType = resolveMediaType(this.openApi, desc[type]) as MediaTypeObject;
+        // Only 3.2 allows references here. Earlier versions are read as before
+        const mediaType = (isOpenApi32(this.openApi) ? resolveMediaType(this.openApi, desc[type]) : desc[type]) as MediaTypeObject;
         result.push(new Content(type, mediaType, this.options, this.openApi, isResponse));
       }
     }
