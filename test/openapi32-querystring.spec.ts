@@ -26,17 +26,21 @@ describe('OpenAPI 3.2 querystring parameters', () => {
       const { searchForm } = await load(gen, 'fn/search/search-form');
       const { searchJson } = await load(gen, 'fn/search/search-json');
       const { searchPath } = await load(gen, 'fn/search/search-path');
+      const { searchRaw } = await load(gen, 'fn/search/search-raw');
 
       await firstValueFrom(searchForm(http, server.url, { search: { name: 'a + b&c', ids: [1, 2], tags: ['x', 'y'], owner: { city: 'z' } } }));
       await firstValueFrom(searchJson(http, server.url, { filter: { numbers: [1, 2], flag: null } }));
       await firstValueFrom(searchPath(http, server.url, { querystring: '$.a.b[1:1]' }));
       await firstValueFrom(searchPath(http, server.url));
+      // The form media type is already query string ready, so a serialized form is sent as it is
+      await firstValueFrom(searchRaw(http, server.url, { raw: 'a=1&b=two+words' }));
 
       expect(server.requests.map(r => r.url)).toEqual([
         '/form?name=a%20%2B%20b%26c&ids=1&ids=2&tags=x%7Cy&owner=%7B%22city%22%3A%22z%22%7D',
         '/json?%7B%22numbers%22%3A%5B1%2C2%5D%2C%22flag%22%3Anull%7D',
         '/path?%24.a.b%5B1%3A1%5D',
-        '/path'
+        '/path',
+        '/raw?a=1&b=two+words'
       ]);
     } finally {
       await server.close();

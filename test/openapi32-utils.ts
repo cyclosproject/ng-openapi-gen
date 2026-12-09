@@ -1,11 +1,12 @@
 // The JIT compiler is needed to use Angular classes outside an Angular build
 import '@angular/compiler';
-import { FetchBackend, HttpClient } from '@angular/common/http';
+import { FetchBackend, HttpClient, HttpEvent, HttpHandler, HttpRequest } from '@angular/common/http';
 import { DestroyRef, Injector, NgZone, ɵINJECTOR_SCOPE as injectorScope } from '@angular/core';
 import fs from 'fs-extra';
 import { IncomingHttpHeaders, ServerResponse, createServer } from 'http';
 import { AddressInfo } from 'net';
 import path from 'path';
+import { Observable } from 'rxjs';
 import ts from 'typescript';
 import { NgOpenApiGen } from '../lib/ng-openapi-gen';
 import { OpenAPIObject } from '../lib/openapi-typings';
@@ -67,8 +68,8 @@ export function load(gen: NgOpenApiGen, file: string): Promise<any> {
   return import(/* @vite-ignore */ target);
 }
 
-/** An actual HttpClient, using the fetch backend of Angular */
-export function createHttpClient(): HttpClient {
+/** An actual HttpClient, using the fetch backend of Angular, optionally with an interceptor */
+export function createHttpClient(intercept?: (request: HttpRequest<unknown>, next: HttpHandler) => Observable<HttpEvent<unknown>>): HttpClient {
   const injector = Injector.create({
     providers: [
       { provide: injectorScope, useValue: 'root' },
@@ -77,7 +78,8 @@ export function createHttpClient(): HttpClient {
       { provide: FetchBackend, useClass: FetchBackend }
     ]
   });
-  return new HttpClient(injector.get(FetchBackend));
+  const backend = injector.get(FetchBackend);
+  return new HttpClient(intercept ? { handle: (request: HttpRequest<unknown>) => intercept(request, backend) } : backend);
 }
 
 export interface ReceivedRequest {

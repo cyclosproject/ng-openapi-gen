@@ -1,4 +1,4 @@
-import { firstValueFrom, take, toArray } from 'rxjs';
+import { firstValueFrom, retry, take, toArray } from 'rxjs';
 import options from './openapi32-sequential.config.json';
 import spec from './openapi32-sequential.json';
 import { createHttpClient, generate, load, read, startServer, typeCheck } from './openapi32-utils';
@@ -119,6 +119,24 @@ describe('OpenAPI 3.2 sequential media types', () => {
     const { tailLogs$Stream } = await load(gen, 'fn/logs/tail-logs');
     respondInChunks('text/plain', ['not json\n', 'at all'], pause, 500);
     await expect(firstValueFrom(tailLogs$Stream(http, server.url))).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('starts over when an interceptor sends the request again', async () => {
+    const { tailLogs$Stream } = await load(gen, 'fn/logs/tail-logs');
+    let attempt = 0;
+    server.respond = response => {
+      response.setHeader('Content-Type', 'application/jsonl');
+      if (attempt++ === 0) {
+        // The first attempt fails in the middle of an item
+        response.write('{"message":"a"}\n{"mess');
+        setTimeout(() => response.destroy(), 50);
+      } else {
+        response.end('{"message":"c"}\n');
+      }
+    };
+    const retrying = createHttpClient((request, next) => next.handle(request).pipe(retry(1)));
+    const items = await firstValueFrom(tailLogs$Stream(retrying, server.url).pipe(toArray()));
+    expect(items).toEqual([{ message: 'a' }, { message: 'c' }]);
   });
 
   it('aborts the request when unsubscribed', async () => {

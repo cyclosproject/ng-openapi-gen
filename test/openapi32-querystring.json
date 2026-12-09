@@ -102,6 +102,32 @@
           }
         }
       }
+    },
+    "/raw": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchRaw",
+        "parameters": [
+          {
+            "name": "raw",
+            "in": "querystring",
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
     }
   },
   "components": {
