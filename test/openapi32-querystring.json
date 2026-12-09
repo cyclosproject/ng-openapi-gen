@@ -1,0 +1,139 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Querystring",
+    "version": "1.0"
+  },
+  "paths": {
+    "/form": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchForm",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "querystring",
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "$ref": "#/components/schemas/Search"
+                },
+                "encoding": {
+                  "tags": {
+                    "style": "pipeDelimited",
+                    "explode": false
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/json": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchJson",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "querystring",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "flag": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/path": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchPath",
+        "parameters": [
+          {
+            "in": "querystring",
+            "content": {
+              "application/jsonpath": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Search": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "owner": {
+            "type": "object",
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

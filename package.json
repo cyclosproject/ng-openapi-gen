@@ -3,7 +3,7 @@
   "version": "1.1.0",
   "license": "MIT",
   "author": "Cyclos development team",
-  "description": "An OpenAPI 3.0 and 3.1 codegen for Angular 16+",
+  "description": "An OpenAPI 3.0, 3.1 and 3.2 codegen for Angular 16+",
   "keywords": [
     "angular",
     "openapi",
@@ -41,6 +41,8 @@
     "rxjs": ">=6.5.0"
   },
   "devDependencies": {
+    "@angular/common": "^22.1.7",
+    "@angular/compiler": "^22.1.7",
     "@types/argparse": "^2.0.17",
     "@types/fs-extra": "^11.0.4",
     "@types/jsesc": "^3.0.3",

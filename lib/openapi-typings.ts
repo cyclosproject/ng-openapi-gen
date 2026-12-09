@@ -1,5 +1,5 @@
 /**
- * Centralized OpenAPI type definitions and utilities for both OpenAPI 3.0 and 3.1 support
+ * Centralized OpenAPI type definitions and utilities for OpenAPI 3.0, 3.1 and 3.2 support
  */
 import { OpenAPIV3, OpenAPIV3_1 } from 'openapi-types';
 
@@ -21,8 +21,34 @@ export type ContentObject = {[media: string]: MediaTypeObject};
 export type ArraySchemaObject = OpenAPIV3.ArraySchemaObject | OpenAPIV3_1.ArraySchemaObject;
 export type ApiKeySecurityScheme = OpenAPIV3.ApiKeySecurityScheme | OpenAPIV3_1.ApiKeySecurityScheme;
 
+// === OpenAPI 3.2 additions (not yet covered by openapi-types) ===
+export type EncodingObject = {
+  contentType?: string;
+  headers?: { [name: string]: any };
+  style?: string;
+  explode?: boolean;
+  allowReserved?: boolean;
+  encoding?: { [name: string]: EncodingObject };
+  prefixEncoding?: EncodingObject[];
+  itemEncoding?: EncodingObject;
+};
+export type MediaTypeObject32 = {
+  schema?: SchemaObject | ReferenceObject;
+  itemSchema?: SchemaObject | ReferenceObject;
+  encoding?: { [name: string]: EncodingObject };
+  prefixEncoding?: EncodingObject[];
+  itemEncoding?: EncodingObject;
+};
+
 // === Type Guard Functions ===
 // These functions provide safe type checking for OpenAPI objects
+
+/**
+ * Whether the document declares OpenAPI 3.2
+ */
+export function isOpenApi32(openApi: OpenAPIObject): boolean {
+  return /^3\.2(\.\d+)?$/.test(openApi.openapi || '');
+}
 
 /**
  * Type guard to check if an object is a ReferenceObject

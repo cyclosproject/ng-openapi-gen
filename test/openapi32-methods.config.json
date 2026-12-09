@@ -1,0 +1,7 @@
+{
+  "$schema": "../ng-openapi-gen-schema.json",
+  "input": "test/openapi32-methods.json",
+  "output": "out/openapi32-methods",
+  "services": true,
+  "indexFile": true
+}

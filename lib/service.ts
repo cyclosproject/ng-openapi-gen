@@ -9,6 +9,9 @@ import { Options } from './options';
  */
 export class Service extends GenType {
 
+  /** Whether any operation has a streaming method (OpenAPI 3.2) */
+  hasStreams = false;
+
   constructor(tag: TagObject, public operations: Operation[], options: Options) {
     super(tag.name, serviceClass, options);
 
@@ -26,20 +29,26 @@ export class Service extends GenType {
         // Import the variant parameters
         this.addImport(variant.paramsImport);
         // Import the variant result type
-        this.collectImports(variant.successResponse?.spec?.schema);
+        this.collectImports(variant.successResponse?.schema);
+        if (variant.isStream) {
+          this.hasStreams = true;
+          this.addImport({ importName: `${variant.importName}$Stream`, importPath: variant.importPath, importFile: variant.importFile });
+          this.collectImports(variant.successResponse?.itemSchema);
+        }
         // Add the request body additional dependencies
-        this.collectImports(variant.requestBody?.spec?.schema, true);
+        this.collectImports(variant.requestBody?.schema, true);
       });
 
       // Add the parameters as additional dependencies
       for (const parameter of operation.parameters) {
-        this.collectImports(parameter.spec.schema, true);
+        this.collectImports(parameter.schema, true);
       }
 
       // Add the responses imports as additional dependencies
       for (const resp of operation.allResponses) {
         for (const content of resp.content ?? []) {
-          this.collectImports(content.spec?.schema, true);
+          this.collectImports(content.schema, true);
+          this.collectImports(content.itemSchema, true);
         }
       }
 

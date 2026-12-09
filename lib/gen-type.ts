@@ -88,6 +88,10 @@ export abstract class GenType {
       if (isArraySchemaObject(schema) && 'items' in schema) {
         this.collectImports(schema.items, additional);
       }
+      // Tuple members
+      if (([] as string[]).concat((schema as any).type ?? []).includes('array')) {
+        ((schema as any).prefixItems || []).forEach((i: SchemaObject | ReferenceObject) => this.collectImports(i, additional));
+      }
       if (schema.properties) {
         const properties = schema.properties;
         Object.keys(properties).forEach(p => {

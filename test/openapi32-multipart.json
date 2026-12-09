@@ -1,0 +1,220 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Positional multipart",
+    "version": "1.0"
+  },
+  "paths": {
+    "/mixed": {
+      "post": {
+        "tags": [
+          "upload"
+        ],
+        "operationId": "uploadMixed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Metadata"
+                  },
+                  {}
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              },
+              "prefixEncoding": [
+                {},
+                {
+                  "contentType": "image/*"
+                }
+              ],
+              "itemEncoding": {
+                "contentType": "application/vnd.note+json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/stream": {
+      "post": {
+        "tags": [
+          "upload"
+        ],
+        "operationId": "uploadNotes",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/mixed": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Note"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/nested": {
+      "post": {
+        "tags": [
+          "upload"
+        ],
+        "operationId": "uploadNested",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ]
+              },
+              "prefixEncoding": [
+                {},
+                {
+                  "contentType": "multipart/mixed",
+                  "itemEncoding": {
+                    "contentType": "text/csv"
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/ordered": {
+      "post": {
+        "tags": [
+          "upload"
+        ],
+        "operationId": "uploadOrdered",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "$ref": "#/components/schemas/Metadata"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "prefixEncoding": [
+                {
+                  "headers": {
+                    "Content-Disposition": {
+                      "required": true,
+                      "schema": {
+                        "const": "form-data; name=\"metadata\""
+                      }
+                    }
+                  }
+                },
+                {
+                  "headers": {
+                    "Content-Disposition": {
+                      "required": true,
+                      "schema": {
+                        "const": "form-data; name=\"title\""
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/download": {
+      "get": {
+        "tags": [
+          "upload"
+        ],
+        "operationId": "download",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "multipart/mixed": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Frame"
+                },
+                "itemEncoding": {
+                  "contentType": "image/jpeg"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Metadata": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "type": "string"
+          }
+        }
+      },
+      "Note": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "Frame": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

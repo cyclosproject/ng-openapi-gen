@@ -1,4 +1,4 @@
 {{#isVoid}}return (r as HttpResponse<any>).clone({ body: undefined }){{/isVoid
 }}{{#isNumber}}return (r as HttpResponse<any>).clone({ body: parseFloat(String((r as HttpResponse<any>).body)) }){{/isNumber
 }}{{#isBoolean}}return (r as HttpResponse<any>).clone({ body: String((r as HttpResponse<any>).body) === 'true' }){{/isBoolean
-}}{{#isOther}}return r{{/isOther}} as {{@root.responseClass}}<{{{resultType}}}>;
+}}{{#isOther}}return r{{/isOther}}{{#isSequential}}return (r as HttpResponse<any>).clone({ body: parseSequential<{{{streamItemType}}}>((r as HttpResponse<any>).body, '{{sequentialFormat}}') }){{/isSequential}} as {{@root.responseClass}}<{{{resultType}}}>;

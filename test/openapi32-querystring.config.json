@@ -1,0 +1,6 @@
+{
+  "$schema": "../ng-openapi-gen-schema.json",
+  "input": "test/openapi32-querystring.json",
+  "output": "out/openapi32-querystring",
+  "services": true
+}

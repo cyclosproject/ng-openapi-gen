@@ -5,17 +5,17 @@ import { upperFirst } from 'lodash';
 // Import centralized OpenAPI types and utilities
 import {
   OpenAPIObject,
-  OperationObject,
   PathItemObject,
   PathsObject,
   ReferenceObject,
-  SchemaObject
+  SchemaObject,
+  isOpenApi32
 } from './openapi-typings';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { parseOptions } from './cmd-args';
-import { HTTP_METHODS, deleteDirRecursive, methodName, simpleName, syncDirs, resolveRef } from './gen-utils';
+import { deleteDirRecursive, methodName, pathOperations, simpleName, syncDirs, resolveRef } from './gen-utils';
 import { Globals } from './globals';
 import { HandlebarsManager } from './handlebars-manager';
 import { Logger } from './logger';
@@ -26,6 +26,7 @@ import { Options } from './options';
 import { Service } from './service';
 import { Templates } from './templates';
 import { ModelIndex } from './model-index';
+import { localizeSelfReferences } from './self-uri';
 
 /**
  * Main generator class
@@ -50,6 +51,9 @@ export class NgOpenApiGen {
 
     // Validate OpenAPI version
     this.validateOpenApiVersion();
+    if (isOpenApi32(this.openApi)) {
+      this.openApi = localizeSelfReferences(this.openApi);
+    }
 
     this.outDir = this.options.output || 'src/app/api';
     // Make sure the output path doesn't end with a slash
@@ -63,6 +67,7 @@ export class NgOpenApiGen {
     this.readTemplates();
     this.readModels();
     this.readServices();
+    this.readFeatures();
 
     // Ignore the unused models if not set to false in options
     if (this.options.ignoreUnusedModels !== false) {
@@ -164,6 +169,9 @@ export class NgOpenApiGen {
       this.write('configuration', general, this.globals.configurationFile);
       this.write('response', general, this.globals.responseFile);
       this.write('requestBuilder', general, this.globals.requestBuilderFile);
+      if (this.globals.hasStreams) {
+        this.write('sequential', general, 'sequential');
+      }
       if (generateServices) {
         this.write('baseService', general, this.globals.baseServiceFile);
       }
@@ -288,47 +296,44 @@ export class NgOpenApiGen {
       for (const opPath of Object.keys(this.openApi.paths)) {
         const pathSpec = this.openApi.paths[opPath] as PathItemObject;
         if (!pathSpec) continue;
-        for (const method of HTTP_METHODS) {
-          const methodSpec = (pathSpec as any)[method] as OperationObject;
-          if (methodSpec) {
-            let id = methodSpec.operationId;
-            if (id) {
+        for (const { method, spec: methodSpec } of pathOperations(pathSpec, opPath, this.logger)) {
+          let id = methodSpec.operationId;
+          if (id) {
             // Make sure the id is valid
-              id = methodName(id);
-            } else {
+            id = methodName(id);
+          } else {
             // Generate an id
-              id = methodName(`${opPath}.${method}`);
-              this.logger.warn(`Operation '${opPath}.${method}' didn't specify an 'operationId'. Assuming '${id}'.`);
-            }
-            if (this.operations.has(id)) {
-            // Duplicated id. Add a suffix
-              let suffix = 0;
-              let newId = id;
-              while (this.operations.has(newId)) {
-                newId = `${id}_${++suffix}`;
-              }
-              this.logger.warn(`Duplicate operation id '${id}'. Assuming id ${newId} for operation '${opPath}.${method}'.`);
-              id = newId;
-            }
-
-            const operation = new Operation(this.openApi, opPath, pathSpec, method, id, methodSpec, this.options);
-            // Set a default tag if no tags are found
-            if (operation.tags.length === 0) {
-              this.logger.warn(`No tags set on operation '${opPath}.${method}'. Assuming '${defaultTag}'.`);
-              operation.tags.push(defaultTag);
-            }
-            for (const tag of operation.tags) {
-              let operations = operationsByTag.get(tag);
-              if (!operations) {
-                operations = [];
-                operationsByTag.set(tag, operations);
-              }
-              operations.push(operation);
-            }
-
-            // Store the operation
-            this.operations.set(id, operation);
+            id = methodName(`${opPath}.${method}`);
+            this.logger.warn(`Operation '${opPath}.${method}' didn't specify an 'operationId'. Assuming '${id}'.`);
           }
+          if (this.operations.has(id)) {
+            // Duplicated id. Add a suffix
+            let suffix = 0;
+            let newId = id;
+            while (this.operations.has(newId)) {
+              newId = `${id}_${++suffix}`;
+            }
+            this.logger.warn(`Duplicate operation id '${id}'. Assuming id ${newId} for operation '${opPath}.${method}'.`);
+            id = newId;
+          }
+
+          const operation = new Operation(this.openApi, opPath, pathSpec, method, id, methodSpec, this.options);
+          // Set a default tag if no tags are found
+          if (operation.tags.length === 0) {
+            this.logger.warn(`No tags set on operation '${opPath}.${method}'. Assuming '${defaultTag}'.`);
+            operation.tags.push(defaultTag);
+          }
+          for (const tag of operation.tags) {
+            let operations = operationsByTag.get(tag);
+            if (!operations) {
+              operations = [];
+              operationsByTag.set(tag, operations);
+            }
+            operations.push(operation);
+          }
+
+          // Store the operation
+          this.operations.set(id, operation);
         }
       }
 
@@ -346,11 +351,33 @@ export class NgOpenApiGen {
           continue;
         }
         const operations = operationsByTag.get(tagName) || [];
-        const tag = tags.find(t => t.name === tagName) || { name: tagName };
+        let tag = tags.find(t => t.name === tagName) || { name: tagName };
+        // OpenAPI 3.2 added a summary to tags, which is documented along with the description
+        const summary = isOpenApi32(this.openApi) ? (tag as any).summary : undefined;
+        if (summary) {
+          tag = { ...tag, description: [summary, tag.description].filter(t => !!t).join('\n\n') };
+        }
         const service = new Service(tag, operations, this.options);
         this.services.set(tag.name, service);
       }
     }
+  }
+
+  /**
+   * Finds which optional parts of the generated runtime code are needed
+   */
+  private readFeatures() {
+    for (const service of this.services.values()) {
+      for (const operation of service.operations) {
+        this.globals.hasQuerystring ||= operation.parameters.some(p => p.in === 'querystring');
+        for (const variant of operation.variants) {
+          this.globals.hasSequentialBody ||= variant.requestBody?.bodyMethod === 'sequentialBody';
+          this.globals.hasMultipartBody ||= variant.requestBody?.bodyMethod === 'multipartBody';
+          this.globals.hasStreams ||= variant.isStream;
+        }
+      }
+    }
+    this.templates.setGlobals(this.globals);
   }
 
   private ignoreUnusedModels() {
@@ -427,6 +454,12 @@ export class NgOpenApiGen {
     if ('type' in schema && schema.type === 'array' && 'items' in schema) {
       Array.prototype.push.apply(result, this.allReferencedNames(schema.items));
     }
+    // Tuple members
+    if (([] as string[]).concat((schema as any).type ?? []).includes('array')) {
+      for (const item of (schema as any).prefixItems || []) {
+        Array.prototype.push.apply(result, this.allReferencedNames(item));
+      }
+    }
     return result;
   }
 
@@ -436,10 +469,10 @@ export class NgOpenApiGen {
       throw new Error('OpenAPI specification version is missing');
     }
 
-    // Check if it's a supported version (3.0.x or 3.1.x)
-    const versionRegex = /^3\.(0|1)(\.\d+)?$/;
+    // Check if it's a supported version (3.0.x, 3.1.x or 3.2.x)
+    const versionRegex = /^3\.(0|1|2)(\.\d+)?$/;
     if (!versionRegex.test(version)) {
-      throw new Error(`Unsupported OpenAPI version: ${version}. Only OpenAPI 3.0.x and 3.1.x are supported.`);
+      throw new Error(`Unsupported OpenAPI version: ${version}. Only OpenAPI 3.0.x, 3.1.x and 3.2.x are supported.`);
     }
 
     this.logger.info(`Using OpenAPI specification version: ${version}`);
@@ -548,12 +581,8 @@ export function filterPaths(paths: PathsObject, excludeTags: Options['excludeTag
     if (!pathItem) continue;
 
     let shouldRemovePath = false;
-    const httpMethods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'] as const;
 
-    for (const method of httpMethods) {
-      const operation = pathItem[method];
-      if (!operation) continue;
-
+    for (const { method, spec: operation, additional } of pathOperations(pathItem)) {
       const tags: string[] = operation.tags || [];
       // if tag on method in includeTags then continue
       if (tags.some(tag => includeTags.includes(tag))) {
@@ -562,11 +591,10 @@ export function filterPaths(paths: PathsObject, excludeTags: Options['excludeTag
       // if tag on method in excludeTags then remove the method
       if (tags.some(tag => excludeTags.includes(tag)) || !!includeTags?.length) {
         console.log(`Path ${key} is excluded by excludeTags`);
-        delete (pathItem as any)[method];
+        delete (additional ? (pathItem as any).additionalOperations : pathItem as any)[method];
 
         // if path has no method left then "should remove"
-        const remainingMethods = httpMethods.filter(m => pathItem[m]);
-        if (remainingMethods.length === 0) {
+        if (pathOperations(pathItem).length === 0) {
           shouldRemovePath = true;
           break;
         }

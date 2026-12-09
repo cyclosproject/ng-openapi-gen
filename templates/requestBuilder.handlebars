@@ -206,6 +206,118 @@ class HeaderParameter extends Parameter {
   }
 }
 
+{{#if hasQuerystring}}
+/**
+ * Describes how an `in: querystring` parameter is serialized
+ */
+interface QuerystringOptions {
+  mediaType: string;
+  encoding?: { [property: string]: ParameterOptions & { contentType?: string } };
+}
+
+/**
+ * Serializes the value of an `in: querystring` parameter, which makes up the whole query string
+ */
+function serializeQuerystring(value: any, options: QuerystringOptions): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const mediaType = options.mediaType.split(';')[0].trim().toLowerCase();
+  if (mediaType === 'application/x-www-form-urlencoded' && typeof value === 'object') {
+    let params = new HttpParams({ encoder: ParameterCodecInstance });
+    for (const key of Object.keys(value)) {
+      const encoding = options.encoding?.[key] ?? {};
+      if (encoding.style) {
+        params = new QueryParameter(key, value[key], { style: encoding.style, explode: encoding.explode }).append(params);
+        continue;
+      }
+      // Without a style, arrays repeat the name and complex values are sent as JSON
+      for (const v of value[key] instanceof Array ? value[key] : [value[key]]) {
+        if (v !== null && v !== undefined) {
+          const json = typeof v === 'object' || !!encoding.contentType?.includes('json');
+          params = params.append(key, json ? JSON.stringify(v) : String(v));
+        }
+      }
+    }
+    return params.toString();
+  }
+  const isJson = mediaType === 'application/json' || mediaType.endsWith('+json');
+  return encodeURIComponent(isJson || typeof value === 'object' ? JSON.stringify(value) : String(value));
+}
+
+{{/if}}
+{{#if hasSequentialBody}}
+/**
+ * Serializes a single Server-Sent Event
+ */
+function serverSentEvent(event: any): string {
+  const lines: string[] = [];
+  for (const field of ['event', 'id', 'retry']) {
+    if (event[field] !== null && event[field] !== undefined) {
+      lines.push(`${field}: ${String(event[field]).replace(/[\r\n]+/g, ' ')}`);
+    }
+  }
+  const data = event.data;
+  if (data !== null && data !== undefined) {
+    for (const line of (typeof data === 'object' ? JSON.stringify(data) : String(data)).split(/\r\n|\r|\n/)) {
+      lines.push(`data: ${line}`);
+    }
+  }
+  return lines.join('\n') + '\n\n';
+}
+
+{{/if}}
+{{#if hasMultipartBody}}
+/**
+ * How each part of a multipart body without named parts is sent
+ */
+interface PartEncoding {
+  contentType?: string;
+  headers?: { [name: string]: string };
+  prefixEncoding?: PartEncoding[];
+  itemEncoding?: PartEncoding;
+}
+
+/**
+ * Builds a multipart body with one part per array item, in order
+ */
+function multipart(parts: any[], contentType: string, encoding: PartEncoding): Blob {
+  // Must be lower case, as the type of a Blob is lower-cased
+  const boundary = `part-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const chunks: BlobPart[] = [];
+  parts.forEach((value, index) => {
+    if (value === undefined) {
+      return;
+    }
+    const part: PartEncoding = encoding.prefixEncoding?.[index] ?? encoding.itemEncoding ?? {};
+    // A Blob with a type selects the content type when the description allows several
+    const declared = part.contentType?.split(',').map(t => t.trim()).find(t => !t.includes('*'));
+    let content: Blob | string;
+    let type: string;
+    if (value instanceof Blob) {
+      content = value;
+      type = value.type || declared || 'application/octet-stream';
+    } else if (value instanceof Array && (part.prefixEncoding || part.itemEncoding || declared?.startsWith('multipart/'))) {
+      const nested = multipart(value, declared ?? 'multipart/mixed', part);
+      content = nested;
+      type = nested.type;
+    } else {
+      type = declared ?? (typeof value === 'object' ? 'application/json' : 'text/plain');
+      const isJson = /^application\/([^;]+\+)?json\b/i.test(type);
+      if (!isJson && value !== null && typeof value === 'object') {
+        throw new Error(`Cannot serialize part ${index} as '${type}': pass a string or a Blob`);
+      }
+      content = isJson ? JSON.stringify(value) : String(value);
+    }
+    const headers = Object.entries({ ...part.headers, 'Content-Type': type }).map(([name, v]) => `${name}: ${v}\r\n`);
+    chunks.push(`--${boundary}\r\n${headers.join('')}\r\n`, content, '\r\n');
+  });
+  chunks.push(`--${boundary}--\r\n`);
+  const base = contentType.includes('*') ? 'multipart/mixed' : contentType;
+  return new Blob(chunks, { type: `${base}; boundary=${boundary}` });
+}
+
+{{/if}}
 /**
  * Helper to build http requests from parameters
  */
@@ -216,6 +328,9 @@ export class {{ requestBuilderClass }} {
   private _header = new Map<string, HeaderParameter>();
   _bodyContent: any | null;
   _bodyContentType?: string;
+{{#if hasQuerystring}}
+  private _querystring = '';
+{{/if}}
 
   constructor(
     public rootUrl: string,
@@ -244,6 +359,48 @@ export class {{ requestBuilderClass }} {
     this._header.set(name, new HeaderParameter(name, value, options || {}));
   }
 
+{{#if hasQuerystring}}
+  /**
+   * Sets the `in: querystring` parameter. Its name is not sent
+   */
+  querystring(_name: string, value: any, options: QuerystringOptions): void {
+    this._querystring = serializeQuerystring(value, options);
+  }
+
+{{/if}}
+{{#if hasSequentialBody}}
+  /**
+   * Sets the body of a sequential media type, sending each array item
+   */
+  sequentialBody(value: any, contentType: string, format: 'json-lines' | 'json-seq' | 'event-stream'): void {
+    if (value === null || value === undefined) {
+      return;
+    }
+    this._bodyContentType = contentType;
+    if (!(value instanceof Array)) {
+      this._bodyContent = value;
+    } else if (format === 'event-stream') {
+      this._bodyContent = value.map(serverSentEvent).join('');
+    } else {
+      const prefix = format === 'json-seq' ? '\x1e' : '';
+      this._bodyContent = value.map(v => `${prefix}${JSON.stringify(v)}\n`).join('');
+    }
+  }
+
+{{/if}}
+{{#if hasMultipartBody}}
+  /**
+   * Sets a multipart body without named parts
+   */
+  multipartBody(value: any, contentType: string, encoding: PartEncoding): void {
+    if (value === null || value === undefined) {
+      return;
+    }
+    this._bodyContent = value instanceof Array ? multipart(value, contentType, encoding) : value;
+    this._bodyContentType = this._bodyContent instanceof Blob ? this._bodyContent.type : contentType;
+  }
+
+{{/if}}
   /**
    * Sets the body content, along with the content type
    */
@@ -334,7 +491,11 @@ export class {{ requestBuilderClass }} {
     for (const pathParam of this._path.values()) {
       path = pathParam.append(path);
     }
+{{#if hasQuerystring}}
+    const url = this.rootUrl + path + (this._querystring ? `?${this._querystring}` : '');
+{{else}}
     const url = this.rootUrl + path;
+{{/if}}
 
     // Query parameters
     let httpParams = new HttpParams({

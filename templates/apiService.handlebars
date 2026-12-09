@@ -10,6 +10,10 @@ import { {{responseClass}} } from './{{responseFile}}';
 
 export type ApiFnOptional<P, R> = (http: HttpClient, rootUrl: string, params?: P, context?: HttpContext) => Observable<StrictHttpResponse<R>>;
 export type ApiFnRequired<P, R> = (http: HttpClient, rootUrl: string, params: P, context?: HttpContext) => Observable<StrictHttpResponse<R>>;
+{{#if hasStreams}}
+export type ApiStreamFnOptional<P, I> = (http: HttpClient, rootUrl: string, params?: P, context?: HttpContext) => Observable<I>;
+export type ApiStreamFnRequired<P, I> = (http: HttpClient, rootUrl: string, params: P, context?: HttpContext) => Observable<I>;
+{{/if}}
 
 /**
  * Helper service to call API functions directly
@@ -69,4 +73,15 @@ export class {{apiServiceClass}} {
     return obs;
     {{/if}}
   }
+{{#if hasStreams}}
+
+  /**
+   * Executes a streaming API call, emitting each item as soon as it is received
+   */
+  invoke$Stream<P, I>(fn: ApiStreamFnRequired<P, I>, params: P, context?: HttpContext): Observable<I>;
+  invoke$Stream<P, I>(fn: ApiStreamFnOptional<P, I>, params?: P, context?: HttpContext): Observable<I>;
+  invoke$Stream<P, I>(fn: ApiStreamFnRequired<P, I> | ApiStreamFnOptional<P, I>, params: P, context?: HttpContext): Observable<I> {
+    return fn(this.http, this.rootUrl, params, context);
+  }
+{{/if}}
 }

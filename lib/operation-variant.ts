@@ -3,6 +3,7 @@ import { Content } from './content';
 import { GenType } from './gen-type';
 import { ensureNotReserved, fileName, resolveRef, tsComments } from './gen-utils';
 import { Importable } from './importable';
+import { SequentialFormat } from './media-types';
 import { SchemaObject, isReferenceObject } from './openapi-typings';
 import { Operation } from './operation';
 import { Options } from './options';
@@ -19,6 +20,14 @@ export class OperationVariant extends GenType implements Importable {
   isNumber: boolean;
   isBoolean: boolean;
   isOther: boolean;
+  /** Whether the response body is parsed into an array of items (OpenAPI 3.2) */
+  isSequential: boolean;
+  /** Whether a function emitting each item as it arrives is also generated */
+  isStream: boolean;
+  sequentialFormat?: SequentialFormat;
+  streamItemType?: string;
+  streamTsComments?: string;
+  streamMethodTsComments?: string;
   responseMethodTsComments: string;
   bodyMethodTsComments: string;
 
@@ -53,7 +62,16 @@ export class OperationVariant extends GenType implements Importable {
     this.isVoid = this.resultType === 'void';
     this.isNumber = this.resultType === 'number';
     this.isBoolean = this.resultType === 'boolean';
-    this.isOther = !this.isVoid && !this.isNumber && !this.isBoolean;
+    this.sequentialFormat = successResponse?.sequential;
+    this.streamItemType = successResponse?.itemType;
+    this.isStream = !!this.sequentialFormat;
+    this.isSequential = this.isStream && !(options.customizedResponseType || {})[operation.path];
+    this.isOther = !this.isVoid && !this.isNumber && !this.isBoolean && !this.isSequential;
+    if (this.isStream) {
+      const description = this.streamDescription();
+      this.streamTsComments = tsComments(description, 0, operation.deprecated);
+      this.streamMethodTsComments = tsComments(description, 1, operation.deprecated);
+    }
     this.responseMethodTsComments = tsComments(this.responseMethodDescription(), 1, operation.deprecated);
     this.bodyMethodTsComments = tsComments(this.bodyMethodDescription(), 1, operation.deprecated);
 
@@ -70,12 +88,13 @@ export class OperationVariant extends GenType implements Importable {
 
     // Collect parameter imports
     for (const parameter of this.operation.parameters) {
-      this.collectImports(parameter.spec.schema, false, true);
+      this.collectImports(parameter.schema, false, true);
     }
     // Collect the request body imports
-    this.collectImports(this.requestBody?.spec?.schema);
+    this.collectImports(this.requestBody?.schema);
     // Collect the response imports
-    this.collectImports(this.successResponse?.spec?.schema);
+    this.collectImports(this.successResponse?.schema);
+    this.collectImports(this.successResponse?.itemSchema);
 
     // Finally, update the imports
     this.updateImports();
@@ -87,8 +106,13 @@ export class OperationVariant extends GenType implements Importable {
       return customizedResponseTypeByPath.toUse;
     }
 
+    // Sequential content is parsed from the text
+    if (successResponse.sequential) {
+      return 'text';
+    }
+
     // When the schema is in binary format, return 'blob'
-    let schemaOrRef = successResponse.spec?.schema || { type: 'string' };
+    let schemaOrRef = successResponse.schema || { type: 'string' };
     if (isReferenceObject(schemaOrRef)) {
       schemaOrRef = resolveRef(operation.openApi, schemaOrRef.$ref);
     }
@@ -115,6 +139,11 @@ To access only the response body, use \`${this.methodName}()\` instead.${this.de
   private bodyMethodDescription() {
     return `${this.descriptionPrefix()}This method provides access only to the response body.
 To access the full response (for headers, for example), \`${this.responseMethodName}()\` instead.${this.descriptionSuffix()}`;
+  }
+
+  private streamDescription() {
+    return `${this.descriptionPrefix()}This method emits each item of the \`${this.successResponse!.mediaType}\` response as soon as it is received.
+Unsubscribing aborts the request. Note that \`HttpClient\` keeps the whole response text in memory until it ends.${this.descriptionSuffix()}`;
   }
 
   private descriptionPrefix() {
