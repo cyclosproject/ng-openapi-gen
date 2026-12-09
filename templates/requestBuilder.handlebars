@@ -241,6 +241,10 @@ function serializeQuerystring(value: any, options: QuerystringOptions): string {
     }
     return params.toString();
   }
+  if (mediaType === 'application/x-www-form-urlencoded') {
+    // A serialized form is already query string ready
+    return String(value);
+  }
   const isJson = mediaType === 'application/json' || mediaType.endsWith('+json');
   return encodeURIComponent(isJson || typeof value === 'object' ? JSON.stringify(value) : String(value));
 }

@@ -44,15 +44,17 @@ The following OpenAPI 3.2 features are supported.
   upper-cases method names, so a method declared as `Link` is sent as `LINK`. `CONNECT` and `TRACK` are ignored, as browsers refuse them.
   Remember that custom methods usually require a CORS preflight, and that the server and any proxy in between must accept them.
 - **`in: querystring` parameters**: `application/x-www-form-urlencoded` (honoring `style`, `explode` and `contentType` of its
-  `encoding`) and JSON content are serialized from typed values. For any other media type the parameter is a `string` holding the
-  serialized document, which is percent-encoded as a whole.
+  `encoding`) and JSON content are serialized from typed values. A form typed as a `string` is sent as it is, being already
+  query string ready. For any other media type the parameter is a `string` holding the serialized document, which is
+  percent-encoded as a whole.
 - **Sequential media types** (`application/jsonl`, `application/x-ndjson`, `application/json-seq`, `+json-seq` and
   `text/event-stream`) with an `itemSchema` or an array `schema`:
   - The usual function resolves with the array of all items, after the response has ended. Do not use it for endless streams;
   - An additional `<operation>$Stream` function (and service method) returns an `Observable` emitting each item as soon as it is
     received, and aborts the request on unsubscribe. It can also be called with `api.invoke$Stream(fn, params)`. As it relies on the
     download progress events of `HttpClient`, the whole text received so far is kept in memory, and there is no automatic reconnection
-    as with `EventSource`;
+    as with `EventSource`. When an interceptor sends the request again (with `retry`, for example), the items of the new response are
+    emitted from its start;
   - Server-Sent Events are emitted as objects with `data`, and `event`, `id` and `retry` when present. The `data` is always the raw
     string, even if the schema declares a `contentSchema`;
   - Request bodies are serialized in the corresponding format, but sent at once: `HttpClient` cannot stream uploads.
