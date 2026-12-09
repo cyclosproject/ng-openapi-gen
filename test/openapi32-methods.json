@@ -1,0 +1,151 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Methods",
+    "version": "1.0"
+  },
+  "paths": {
+    "/pets": {
+      "query": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "queryPets",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetFilter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "additionalOperations": {
+        "PURGE": {
+          "tags": [
+            "admin"
+          ],
+          "operationId": "purgePets",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetFilter"
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        },
+        "Link": {
+          "tags": [
+            "admin"
+          ],
+          "operationId": "linkPets",
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        },
+        "POST": {
+          "tags": [
+            "pets"
+          ],
+          "operationId": "invalidPost",
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        },
+        "CONNECT": {
+          "tags": [
+            "pets"
+          ],
+          "operationId": "invalidConnect",
+          "responses": {
+            "200": {
+              "description": "OK"
+            }
+          }
+        }
+      }
+    },
+    "/pets/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "additionalOperations": {
+        "COPY": {
+          "tags": [
+            "pets"
+          ],
+          "responses": {
+            "200": {
+              "description": "OK",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PetFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

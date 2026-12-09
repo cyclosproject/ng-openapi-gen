@@ -5,6 +5,9 @@ import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 {{#if promises}}
 import { firstValueFrom } from 'rxjs';
+{{#if hasStreams}}
+import { Observable } from 'rxjs';
+{{/if}}
 {{else}}
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -25,6 +28,6 @@ export class {{typeName}} extends {{baseServiceClass}} {
 
 {{#operations}}
 {{>operationPath}}
-{{#variants}}{{>operationResponse}}{{>operationBody}}{{/variants}}
+{{#variants}}{{>operationResponse}}{{>operationBody}}{{#if isStream}}{{>operationStream}}{{/if}}{{/variants}}
 {{/operations}}
 }

@@ -1,0 +1,6 @@
+{
+  "$schema": "../ng-openapi-gen-schema.json",
+  "input": "test/openapi32-multipart.json",
+  "output": "out/openapi32-multipart",
+  "services": true
+}

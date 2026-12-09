@@ -1,0 +1,6 @@
+{
+  "$schema": "../ng-openapi-gen-schema.json",
+  "input": "test/openapi32-media-types.json",
+  "output": "out/openapi32-media-types",
+  "services": true
+}

@@ -13,5 +13,6 @@ export type { {{responseClass}} } from './{{{responseFile}}}';
 {{#services}}export { {{typeName}} } from './services/{{{fileName}}}';
 {{/services}}{{/if}}
 {{#functions}}export type { {{paramsType}} as {{paramsTypeExportName}} } from './{{{importPath}}}/{{{importFile}}}';
-export { {{importName}} as {{exportName}} } from './{{{importPath}}}/{{{importFile}}}';
+export { {{importName}} as {{exportName}} } from './{{{importPath}}}/{{{importFile}}}';{{#if isStream}}
+export { {{importName}}$Stream as {{exportName}}$Stream } from './{{{importPath}}}/{{{importFile}}}';{{/if}}
 {{/functions}}

@@ -2,6 +2,7 @@ import { last, upperFirst } from 'lodash';
 import { Content } from './content';
 import { resolveRef, typeName } from './gen-utils';
 import { Logger } from './logger';
+import { resolveMediaType } from './media-types';
 import {
   OpenAPIObject,
   OperationObject,
@@ -14,7 +15,8 @@ import {
   SecuritySchemeObject,
   MediaTypeObject,
   ContentObject,
-  isReferenceObject
+  isReferenceObject,
+  isOpenApi32
 } from './openapi-typings';
 import { OperationVariant } from './operation-variant';
 import { Options } from './options';
@@ -74,6 +76,7 @@ export class Operation {
         this.parameters.push(param);
       }
     });
+    this.checkQuerystring();
     if (this.parameters.find(p => p.required)) {
       this.parametersRequired = true;
     }
@@ -129,18 +132,53 @@ export class Operation {
     return result;
   }
 
+  /**
+   * There can be a single querystring parameter, which cannot be combined with query parameters
+   */
+  private checkQuerystring() {
+    const querystring = this.parameters.filter(p => p.in === 'querystring');
+    if (querystring.length === 0) {
+      return;
+    }
+    if (querystring.length > 1) {
+      const used = querystring[querystring.length - 1];
+      this.logger.warn(`Operation ${this.id} has multiple querystring parameters. Only '${used.name}' is used.`);
+      this.parameters = this.parameters.filter(p => p.in !== 'querystring' || p === used);
+    }
+    if (this.parameters.some(p => p.in === 'query')) {
+      this.logger.warn(`Operation ${this.id} has both query and querystring parameters. Query parameters are appended after the querystring.`);
+    }
+  }
+
   private collectSecurity(params: (SecurityRequirementObject)[] | undefined): Security[][] {
     if (!params) {
       return [];
     }
 
     return params.map((param) => {
-      return Object.keys(param).map(key => {
-        const scope = param[key];
-        const security: SecuritySchemeObject = resolveRef(this.openApi, `#/components/securitySchemes/${key}`);
-        return new Security(key, security, scope);
-      });
+      const result: Security[] = [];
+      for (const key of Object.keys(param)) {
+        const security = this.securityScheme(key);
+        if (security) {
+          result.push(new Security(key, security, param[key]));
+        }
+      }
+      return result;
     });
+  }
+
+  private securityScheme(key: string): SecuritySchemeObject | undefined {
+    // OpenAPI 3.2 also allows the URI of a Security Scheme Object, but component names take precedence
+    if (isOpenApi32(this.openApi) && !(this.openApi.components?.securitySchemes as any)?.[key]) {
+      if (key.startsWith('#/')) {
+        return resolveRef(this.openApi, key);
+      }
+      if (key.includes('/') || key.includes('#')) {
+        this.logger.warn(`Ignoring security scheme '${key}', which is not in this document.`);
+        return undefined;
+      }
+    }
+    return resolveRef(this.openApi, `#/components/securitySchemes/${key}`);
   }
 
   private paramIsExcluded(param: ParameterObject): boolean {
@@ -148,11 +186,13 @@ export class Operation {
     return excludedParameters.includes(param.name);
   }
 
-  private collectContent(desc: ContentObject | undefined): Content[] {
+  private collectContent(desc: ContentObject | undefined, isResponse = false): Content[] {
     const result: Content[] = [];
     if (desc) {
       for (const type of Object.keys(desc)) {
-        result.push(new Content(type, desc[type] as MediaTypeObject, this.options, this.openApi));
+        // Only 3.2 allows references here. Earlier versions are read as before
+        const mediaType = (isOpenApi32(this.openApi) ? resolveMediaType(this.openApi, desc[type]) : desc[type]) as MediaTypeObject;
+        result.push(new Content(type, mediaType, this.options, this.openApi, isResponse));
       }
     }
     return result;
@@ -188,7 +228,7 @@ export class Operation {
     const response = new Response(
       statusCode,
       responseDesc.description || '',
-      this.collectContent(responseDesc.content),
+      this.collectContent(responseDesc.content, true),
       this.options
     );
 

@@ -1,0 +1,113 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Reusable media types",
+    "version": "1.0"
+  },
+  "paths": {
+    "/pets": {
+      "get": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "findPets",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "querystring",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/Filter"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "$ref": "#/components/mediaTypes/PetList"
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "addPet",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "$ref": "#/components/mediaTypes/PetAlias"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/jsonl": {
+                "$ref": "#/components/mediaTypes/PetStream"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "PetFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "mediaTypes": {
+      "Pet": {
+        "schema": {
+          "$ref": "#/components/schemas/Pet"
+        }
+      },
+      "PetAlias": {
+        "$ref": "#/components/mediaTypes/Pet"
+      },
+      "PetList": {
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Pet"
+          }
+        }
+      },
+      "PetStream": {
+        "itemSchema": {
+          "$ref": "#/components/schemas/Pet"
+        }
+      },
+      "Filter": {
+        "schema": {
+          "$ref": "#/components/schemas/PetFilter"
+        }
+      }
+    }
+  }
+}

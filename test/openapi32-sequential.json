@@ -1,0 +1,209 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Sequential media types",
+    "version": "1.0"
+  },
+  "paths": {
+    "/jsonl": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "tailLogs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/jsonl": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/LogEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ndjson": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "readLogs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/Log"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/json-seq": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "sequenceLogs",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json-seq": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/LogEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "watchEvents",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/upload": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "uploadLogs",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/jsonl": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/LogEntry"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/upload-seq": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "uploadSequence",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json-seq": {
+              "schema": {
+                "$ref": "#/components/schemas/Log"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/publish": {
+      "post": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "publishEvents",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "text/event-stream": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Event"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/jsonl": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/LogEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LogEntry": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "Log": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/LogEntry"
+        }
+      },
+      "Event": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "retry": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "data"
+        ]
+      }
+    }
+  }
+}

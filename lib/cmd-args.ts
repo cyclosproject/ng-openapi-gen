@@ -13,7 +13,7 @@ function createParser() {
     // eslint-disable-next-line @typescript-eslint/naming-convention
     add_help: true,
     description: `
-Generator for API clients described with OpenAPI 3.0 / 3.1 specification for
+Generator for API clients described with OpenAPI 3.0 / 3.1 / 3.2 specification for
 Angular 16+ projects. Requires a configuration file, which defaults to
 ${DEFAULT} in the current directory. The file can also be
 specified using '--config <file>' or '-c <file>'.

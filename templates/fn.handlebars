@@ -6,6 +6,9 @@ import { Observable } from 'rxjs';
 import { filter, map } from 'rxjs/operators';
 import { {{@root.responseClass}} } from '{{pathToRoot}}{{@root.responseFile}}';
 import { {{@root.requestBuilderClass}} } from '{{pathToRoot}}{{@root.requestBuilderFile}}';
+{{#if isStream}}
+import { {{#if isSequential}}parseSequential, {{/if}}sequentialStream } from '{{pathToRoot}}sequential';
+{{/if}}
 
 {{#imports}}import { {{{typeName}}}{{#useAlias}} as {{{qualifiedName}}}{{/useAlias}} } from '{{{@root.pathToRoot}}}{{{fullPath}}}';
 {{/imports}}
@@ -26,7 +29,7 @@ export function {{importName}}(http: HttpClient, rootUrl: string, params{{^opera
     rb.{{in}}('{{{name}}}', params{{{varAccess}}}, {{{parameterOptions}}});
 {{/operation.parameters}}
 {{#requestBody}}
-    rb.body(params.body, '{{{mediaType}}}');
+    rb.{{#if bodyMethod}}{{bodyMethod}}(params.body, '{{{mediaType}}}', {{{bodyOptions}}}){{else}}body(params.body, '{{{mediaType}}}'){{/if}};
 {{/requestBody}}
   }
 
@@ -41,3 +44,22 @@ export function {{importName}}(http: HttpClient, rootUrl: string, params{{^opera
 }
 
 {{importName}}.PATH = '{{{operation.path}}}';
+{{#if isStream}}
+{{{streamTsComments}}}export function {{importName}}$Stream(http: HttpClient, rootUrl: string, params{{^operation.parametersRequired}}?{{/operation.parametersRequired}}: {{paramsType}}, context?: HttpContext): Observable<{{{streamItemType}}}> {
+  const rb = new {{@root.requestBuilderClass}}(rootUrl, {{importName}}.PATH, '{{operation.method}}');
+  if (params) {
+{{#operation.parameters}}
+    rb.{{in}}('{{{name}}}', params{{{varAccess}}}, {{{parameterOptions}}});
+{{/operation.parameters}}
+{{#requestBody}}
+    rb.{{#if bodyMethod}}{{bodyMethod}}(params.body, '{{{mediaType}}}', {{{bodyOptions}}}){{else}}body(params.body, '{{{mediaType}}}'){{/if}};
+{{/requestBody}}
+  }
+
+  return sequentialStream<{{{streamItemType}}}>(
+    http,
+    rb.build({ responseType: 'text', accept: '{{{accept}}}', reportProgress: true, context }),
+    '{{sequentialFormat}}'
+  );
+}
+{{/if}}

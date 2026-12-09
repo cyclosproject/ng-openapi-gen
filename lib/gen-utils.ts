@@ -7,6 +7,7 @@ import { Model } from './model';
 import { Options } from './options';
 import {
   OpenAPIObject,
+  OperationObject,
   ReferenceObject,
   SchemaObject,
   isReferenceObject,
@@ -15,8 +16,43 @@ import {
   getSchemaType
 } from './openapi-typings';
 
-export const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
+export const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace', 'query'];
 type SchemaOrRef = SchemaObject | ReferenceObject;
+
+/** An operation of a path item */
+export interface PathOperation {
+  /** The fixed field name, or the key in `additionalOperations` */
+  method: string;
+  spec: OperationObject;
+  /** Whether it is declared in `additionalOperations` (OpenAPI 3.2) */
+  additional: boolean;
+}
+
+/**
+ * Returns the operations of a path item: the fixed fields, followed by the usable `additionalOperations`
+ */
+export function pathOperations(pathItem: any, opPath = '', logger?: Logger): PathOperation[] {
+  const result: PathOperation[] = HTTP_METHODS
+    .filter(method => pathItem[method])
+    .map(method => ({ method, spec: pathItem[method], additional: false }));
+  for (const method of Object.keys(pathItem.additionalOperations || {})) {
+    if (!pathItem.additionalOperations[method]) {
+      continue;
+    }
+    const lower = method.toLowerCase();
+    if (HTTP_METHODS.includes(lower)) {
+      logger?.warn(`Ignoring '${method}' in additionalOperations of '${opPath}': it must be declared by the '${lower}' field.`);
+    } else if (!/^[A-Za-z][\w-]*$/.test(method) || lower === 'connect' || lower === 'track') {
+      logger?.warn(`Ignoring '${method}' in additionalOperations of '${opPath}': the method cannot be sent by HttpClient.`);
+    } else {
+      if (method !== method.toUpperCase()) {
+        logger?.warn(`Method '${method}' of '${opPath}' will be sent as '${method.toUpperCase()}', as HttpClient upper-cases methods.`);
+      }
+      result.push({ method, spec: pathItem.additionalOperations[method], additional: true });
+    }
+  }
+  return result;
+}
 
 /**
  * Returns the simple name, that is, the last part after '/'
@@ -550,6 +586,13 @@ export function hasUnionSiblings(schema: SchemaObject): boolean {
  */
 function tryGetDiscriminatorValue(baseSchema: SchemaObject, derivedSchema: SchemaObject, openApi: OpenAPIObject): string | null {
   const mapping = baseSchema.discriminator?.mapping;
+
+  // OpenAPI 3.2: payloads of the default schema may omit the discriminating property,
+  // or hold any value without a mapping, so it cannot be narrowed to a single value
+  const defaultMapping = (baseSchema.discriminator as any)?.defaultMapping;
+  if (defaultMapping && resolveRef(openApi, defaultMapping) === derivedSchema) {
+    return null;
+  }
 
   if (mapping) {
     const mappingIndex = Object.values(mapping).findIndex((ref) => resolveRef(openApi, ref) === derivedSchema);

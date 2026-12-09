@@ -25,6 +25,11 @@ export class Globals {
   rootUrl?: string;
   promises: boolean;
   generateServices: boolean;
+  // OpenAPI 3.2 features in use, so their code is only generated when needed
+  hasQuerystring = false;
+  hasSequentialBody = false;
+  hasMultipartBody = false;
+  hasStreams = false;
 
   constructor(options: Options) {
     this.configurationClass = options.configuration ?? 'ApiConfiguration';

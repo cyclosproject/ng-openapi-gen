@@ -1,0 +1,109 @@
+{
+  "openapi": "3.2.0",
+  "$self": "https://example.com/api/openapi",
+  "info": {
+    "title": "Self URI",
+    "version": "1.0"
+  },
+  "security": [
+    {
+      "https://example.com/api/openapi#/components/securitySchemes/token": []
+    }
+  ],
+  "paths": {
+    "/pets": {
+      "get": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "listPets",
+        "parameters": [
+          {
+            "$ref": "openapi#/components/parameters/Limit"
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "https://example.com/api/openapi#/components/responses/Pets"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "Limit": {
+        "name": "limit",
+        "in": "query",
+        "schema": {
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "Pets": {
+        "description": "OK",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "https://example.com/api/openapi#/components/schemas/Pet"
+              }
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "token": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Token"
+      }
+    },
+    "schemas": {
+      "Pet": {
+        "type": "object",
+        "properties": {
+          "owner": {
+            "$ref": "./openapi#/components/schemas/Owner"
+          },
+          "petType": {
+            "type": "string"
+          }
+        },
+        "discriminator": {
+          "propertyName": "petType",
+          "mapping": {
+            "cat": "openapi#/components/schemas/Cat"
+          }
+        }
+      },
+      "Cat": {
+        "type": "object",
+        "allOf": [
+          {
+            "$ref": "/api/openapi#/components/schemas/Pet"
+          }
+        ],
+        "properties": {
+          "lives": {
+            "type": "integer"
+          }
+        }
+      },
+      "Owner": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "favorite": {
+            "$ref": "openapi#/components/schemas/Cat"
+          }
+        }
+      }
+    }
+  }
+}

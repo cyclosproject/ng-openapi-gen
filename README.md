@@ -1,11 +1,11 @@
-ng-openapi-gen: An OpenAPI 3.0 and 3.1 code generator for Angular
+ng-openapi-gen: An OpenAPI 3.0, 3.1 and 3.2 code generator for Angular
 ---
 
 ![Build status](https://github.com/cyclosproject/ng-openapi-gen/workflows/build/badge.svg)
 
-This project is a NPM module that generates model interfaces and web service clients from an [OpenApi 3.0 or 3.1](https://www.openapis.org/)
+This project is a NPM module that generates model interfaces and web service clients from an [OpenApi 3.0, 3.1 or 3.2](https://www.openapis.org/)
 [specification](https://github.com/OAI/OpenAPI-Specification). The generated classes follow the principles of [Angular](https://angular.io/).
-The generated code is compatible with Angular 16+. Support for OpenAPI 3.1 was added since ng-openapi-gen 1.0.
+The generated code is compatible with Angular 16+. Support for OpenAPI 3.1 was added since ng-openapi-gen 1.0. See [OpenAPI 3.2](#openapi-32) for the 3.2 features.
 
 For a generator for [Swagger / OpenAPI 2.0](https://github.com/OAI/OpenAPI-Specification/blob/master/versions/2.0.md), use the
 [ng-swagger-gen](https://github.com/cyclosproject/ng-swagger-gen) instead. Note that ng-swagger-gen has been unmaintained for quite a long time.
@@ -13,7 +13,7 @@ For a generator for [Swagger / OpenAPI 2.0](https://github.com/OAI/OpenAPI-Speci
 ## Highlights
 
 - Easy to use and to integrate with Angular CLI;
-- Supports OpenAPI 3.0 and 3.1 specifications in both `JSON` and `YAML` formats;
+- Supports OpenAPI 3.0, 3.1 and 3.2 specifications in both `JSON` and `YAML` formats;
 - Each OpenAPI path is mapped to a function. Those functions are invoked using a generated `@Injectable` service;
   - Alternatively, it is possible to generate an `@Injectable` service per tag. This has a bit cleaner API at expense of extra bundle size;
 - Supports both `Promise` (default) and `Observable` as result types for services;
@@ -27,7 +27,7 @@ For a generator for [Swagger / OpenAPI 2.0](https://github.com/OAI/OpenAPI-Speci
 
 ## Limitations
 
-- Only standard OpenAPI 3.0 / 3.1 descriptions will be generated;
+- Only standard OpenAPI 3.0 / 3.1 / 3.2 descriptions will be generated;
   - However, ng-openapi-gen supports a few [vendor extensions](#supported-vendor-extensions);
 - Servers per operation are not supported;
 - Only the first server is used as a default root URL in the configuration;
@@ -35,6 +35,39 @@ For a generator for [Swagger / OpenAPI 2.0](https://github.com/OAI/OpenAPI-Speci
   - This means that a property of type `string` and format `date-time` will always be generated as `string`, not `Date`.
     Otherwise every API call would need to have a processing that would traverse the returned object graph before sending the request
     to replace all date properties by `Date`. The same applies to sent requests. Such operations are out of scope for `ng-openapi-gen`;
+
+## OpenAPI 3.2
+
+The following OpenAPI 3.2 features are supported.
+
+- **`query` and `additionalOperations`**: generated like any other operation, including their request bodies. Angular's `HttpClient`
+  upper-cases method names, so a method declared as `Link` is sent as `LINK`. `CONNECT` and `TRACK` are ignored, as browsers refuse them.
+  Remember that custom methods usually require a CORS preflight, and that the server and any proxy in between must accept them.
+- **`in: querystring` parameters**: `application/x-www-form-urlencoded` (honoring `style`, `explode` and `contentType` of its
+  `encoding`) and JSON content are serialized from typed values. A form typed as a `string` is sent as it is, being already
+  query string ready. For any other media type the parameter is a `string` holding the serialized document, which is
+  percent-encoded as a whole.
+- **Sequential media types** (`application/jsonl`, `application/x-ndjson`, `application/json-seq`, `+json-seq` and
+  `text/event-stream`) with an `itemSchema` or an array `schema`:
+  - The usual function resolves with the array of all items, after the response has ended. Do not use it for endless streams;
+  - An additional `<operation>$Stream` function (and service method) returns an `Observable` emitting each item as soon as it is
+    received, and aborts the request on unsubscribe. It can also be called with `api.invoke$Stream(fn, params)`. As it relies on the
+    download progress events of `HttpClient`, the whole text received so far is kept in memory, and there is no automatic reconnection
+    as with `EventSource`. When an interceptor sends the request again (with `retry`, for example), the items of the new response are
+    emitted from its start;
+  - Server-Sent Events are emitted as objects with `data`, and `event`, `id` and `retry` when present. The `data` is always the raw
+    string, even if the schema declares a `contentSchema`;
+  - Request bodies are serialized in the corresponding format, but sent at once: `HttpClient` cannot stream uploads.
+- **Multipart without named parts** (`prefixEncoding`, `itemEncoding`, or non `form-data` multipart with an array): the request body
+  is an array with one item per part, using the `contentType` of each encoding. Pass a `Blob` with a `type` to choose among several
+  content types. Part headers are only sent when the description fixes their value (`const` or a single `enum` value). Multipart
+  responses are not parsed, and are returned as `Blob`.
+- **Discriminator `defaultMapping`**: the default schema is not narrowed to a single discriminator value.
+- **`components.mediaTypes`** can be referenced by any `content` entry.
+- **`$self`**: references pointing to the document itself through its `$self` URI are resolved. As in previous versions, references to
+  other documents are not loaded.
+
+Custom templates which replace `requestBuilder`, `fn`, `handleResponse` or `service` need to be updated to use the features above.
 
 ## Migrating from previous versions to 1.0+
 
