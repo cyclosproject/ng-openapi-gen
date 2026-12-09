@@ -59,7 +59,8 @@ export class Content {
       this.sequential = format;
       this.itemSchema = items ?? schema.items ?? {};
       this.itemType = tsType(this.itemSchema, this.options, this.openApi);
-      this.schema = media.schema ?? arrayOfItems;
+      // A schema which is not an array only adds constraints, such as a maximum length
+      this.schema = isArray ? media.schema : arrayOfItems;
       if (!isResponse) {
         this.bodyMethod = 'sequentialBody';
         this.bodyOptions = `'${format}'`;
