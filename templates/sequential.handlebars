@@ -129,7 +129,7 @@ export function parseSequential<T>(text: string | null, format: SequentialFormat
  */
 export function sequentialStream<T>(http: HttpClient, request: HttpRequest<unknown>, format: SequentialFormat): Observable<T> {
   return new Observable<T>(subscriber => {
-    const parser = new SequentialParser<T>(format);
+    let parser = new SequentialParser<T>(format);
     let received = 0;
     let successful = true;
     // Both the progress and the final events hold all the text received so far
@@ -143,7 +143,12 @@ export function sequentialStream<T>(http: HttpClient, request: HttpRequest<unkno
     return http.request(request).subscribe({
       next: (event: HttpEvent<unknown>) => {
         try {
-          if (event.type === HttpEventType.ResponseHeader) {
+          if (event.type === HttpEventType.Sent) {
+            // An interceptor may send the request again, whose response starts over
+            parser = new SequentialParser<T>(format);
+            received = 0;
+            successful = true;
+          } else if (event.type === HttpEventType.ResponseHeader) {
             // The body of an error response is not made of items
             const status = (event as HttpHeaderResponse).status;
             successful = status >= 200 && status < 300;
