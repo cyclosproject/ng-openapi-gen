@@ -1,0 +1,822 @@
+{
+  "openapi": "3.2.0",
+  "$self": "https://example.com/openapi/spec-examples",
+  "info": {
+    "title": "Examples of the OpenAPI 3.2.0 specification",
+    "version": "1.0"
+  },
+  "tags": [
+    {
+      "name": "logs",
+      "summary": "Logs",
+      "description": "Log entries",
+      "kind": "nav"
+    },
+    {
+      "name": "events",
+      "summary": "Events",
+      "parent": "logs",
+      "kind": "nav"
+    },
+    {
+      "name": "search",
+      "summary": "Search"
+    },
+    {
+      "name": "pets",
+      "summary": "Pets"
+    },
+    {
+      "name": "uploads",
+      "summary": "Uploads"
+    }
+  ],
+  "paths": {
+    "/logs/stream": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "streamLogs",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LogStream"
+          }
+        }
+      }
+    },
+    "/logs/excerpt": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "operationId": "logExcerpt",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LogExcerpt"
+          }
+        }
+      }
+    },
+    "/events": {
+      "post": {
+        "tags": [
+          "events"
+        ],
+        "operationId": "addEvents",
+        "requestBody": {
+          "description": "A request body to add a stream of typed data.",
+          "required": true,
+          "content": {
+            "text/event-stream": {
+              "itemSchema": {
+                "$ref": "#/components/schemas/Event",
+                "required": [
+                  "event"
+                ],
+                "oneOf": [
+                  {
+                    "properties": {
+                      "event": {
+                        "const": "addString"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "event": {
+                        "const": "addInt64"
+                      },
+                      "data": {
+                        "format": "int64"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "event": {
+                        "const": "addJson"
+                      },
+                      "data": {
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "object",
+                          "required": [
+                            "foo"
+                          ],
+                          "properties": {
+                            "foo": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The events, as they are added",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/search/form": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchForm",
+        "parameters": [
+          {
+            "name": "form",
+            "in": "querystring",
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "foo": {
+                      "type": "string"
+                    },
+                    "bar": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/search/json": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchJson",
+        "parameters": [
+          {
+            "in": "querystring",
+            "name": "json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "flag": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/search/jsonpath": {
+      "get": {
+        "tags": [
+          "search"
+        ],
+        "operationId": "searchJsonPath",
+        "parameters": [
+          {
+            "in": "querystring",
+            "name": "selector",
+            "content": {
+              "application/jsonpath": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "$.a.b[1:1]"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/pets/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "description": "ID of pet to use",
+          "required": true,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "style": "simple"
+        }
+      ],
+      "get": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "getPetsById",
+        "responses": {
+          "200": {
+            "description": "pet response",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "query": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "queryPetsById",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetFilter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "pet response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "additionalOperations": {
+        "COPY": {
+          "description": "Copies pet information based on ID",
+          "summary": "Copies pets by ID",
+          "operationId": "copyPetsById",
+          "tags": [
+            "pets"
+          ],
+          "responses": {
+            "200": {
+              "description": "pet response",
+              "content": {
+                "*/*": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Pet"
+                    }
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "error payload",
+              "content": {
+                "text/html": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ErrorModel"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pets/{id}/kind": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "pets"
+        ],
+        "operationId": "petKind",
+        "responses": {
+          "200": {
+            "description": "Any pet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://example.com/openapi/spec-examples#/components/schemas/MyResponseType"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/ordered": {
+      "post": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploadOrdered",
+        "requestBody": {
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "author": {
+                        "type": "string"
+                      },
+                      "created": {
+                        "type": "string",
+                        "format": "datetime"
+                      },
+                      "copyright": {
+                        "type": "string"
+                      },
+                      "license": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {}
+                ]
+              },
+              "prefixEncoding": [
+                {},
+                {
+                  "contentType": "image/*"
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/uploads/page": {
+      "post": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploadPage",
+        "requestBody": {
+          "$ref": "#/components/requestBodies/RFC2557"
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/uploads/pictures": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "pictures",
+        "responses": {
+          "200": {
+            "description": "Pictures",
+            "content": {
+              "multipart/mixed": {
+                "itemSchema": {
+                  "$comment": "A single data image from the device"
+                },
+                "itemEncoding": {
+                  "contentType": "image/jpg"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/video": {
+      "get": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "video",
+        "responses": {
+          "206": {
+            "description": "Ranges",
+            "content": {
+              "multipart/byteranges": {
+                "itemSchema": {
+                  "$comment": "A single range of bytes from a video"
+                },
+                "itemEncoding": {
+                  "contentType": "video/mp4",
+                  "headers": {
+                    "Content-Range": {
+                      "required": true,
+                      "content": {
+                        "text/plain": {
+                          "schema": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/nested": {
+      "post": {
+        "tags": [
+          "uploads"
+        ],
+        "operationId": "uploadNested",
+        "requestBody": {
+          "content": {
+            "multipart/mixed": {
+              "schema": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "array"
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "object"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {}
+                    ]
+                  }
+                ]
+              },
+              "prefixEncoding": [
+                {},
+                {
+                  "contentType": "multipart/mixed",
+                  "prefixEncoding": [
+                    {
+                      "contentType": "application/xml"
+                    },
+                    {},
+                    {
+                      "contentType": "image/png"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "LogEntry": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Log": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/LogEntry"
+        },
+        "maxItems": 100
+      },
+      "Event": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "string"
+          },
+          "event": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "retry": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "Pet": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "petType": {
+            "type": "string"
+          }
+        }
+      },
+      "PetFilter": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ErrorModel": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "Cat": {
+        "type": "object",
+        "required": [
+          "petType"
+        ],
+        "properties": {
+          "petType": {
+            "const": "Cat"
+          },
+          "lives": {
+            "type": "integer"
+          }
+        }
+      },
+      "Dog": {
+        "type": "object",
+        "required": [
+          "petType"
+        ],
+        "properties": {
+          "petType": {
+            "const": "Dog"
+          },
+          "bark": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Lizard": {
+        "type": "object",
+        "required": [
+          "petType"
+        ],
+        "properties": {
+          "petType": {
+            "const": "Lizard"
+          }
+        }
+      },
+      "OtherPet": {
+        "type": "object",
+        "properties": {
+          "petType": {
+            "not": {
+              "enum": [
+                "Cat",
+                "Dog",
+                "Lizard"
+              ]
+            }
+          }
+        }
+      },
+      "MyResponseType": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Cat"
+          },
+          {
+            "$ref": "#/components/schemas/Dog"
+          },
+          {
+            "$ref": "#/components/schemas/Lizard"
+          },
+          {
+            "$ref": "#/components/schemas/OtherPet"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "petType",
+          "defaultMapping": "OtherPet"
+        }
+      }
+    },
+    "headers": {
+      "RFC2557NoContentId": {
+        "description": "Use Content-Location instead of Content-ID",
+        "schema": false
+      },
+      "RFC2557ContentLocation": {
+        "required": true,
+        "content": {
+          "text/plain": {
+            "schema": {
+              "$comment": "Use a full URI (not a relative reference)",
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        }
+      }
+    },
+    "mediaTypes": {
+      "LogJsonl": {
+        "itemSchema": {
+          "$ref": "#/components/schemas/LogEntry"
+        }
+      },
+      "LogExcerptJsonl": {
+        "schema": {
+          "$ref": "#/components/schemas/Log"
+        }
+      }
+    },
+    "responses": {
+      "LogStream": {
+        "description": "A stream of JSON-format log messages that can be read for as long as the application is running.",
+        "content": {
+          "application/json-seq": {
+            "itemSchema": {
+              "$ref": "#/components/schemas/LogEntry"
+            }
+          },
+          "application/jsonl": {
+            "$ref": "#/components/mediaTypes/LogJsonl"
+          },
+          "application/x-ndjson": {
+            "itemSchema": {
+              "$ref": "#/components/schemas/LogEntry"
+            }
+          }
+        }
+      },
+      "LogExcerpt": {
+        "description": "A response consisting of no more than 100 log records.",
+        "content": {
+          "application/json-seq": {
+            "schema": {
+              "$ref": "#/components/schemas/Log"
+            }
+          },
+          "application/jsonl": {
+            "$ref": "#/components/mediaTypes/LogExcerptJsonl"
+          },
+          "application/x-ndjson": {
+            "schema": {
+              "$ref": "#/components/schemas/Log"
+            }
+          }
+        }
+      }
+    },
+    "requestBodies": {
+      "RFC2557": {
+        "content": {
+          "multipart/related; type=text/html": {
+            "schema": {
+              "prefixItems": [
+                {
+                  "type": "string"
+                }
+              ],
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$comment": "To allow binary, this must always pass"
+                  }
+                ]
+              }
+            },
+            "prefixEncoding": [
+              {
+                "contentType": "text/html",
+                "headers": {
+                  "Content-ID": {
+                    "$ref": "#/components/headers/RFC2557NoContentId"
+                  },
+                  "Content-Location": {
+                    "$ref": "#/components/headers/RFC2557ContentLocation"
+                  }
+                }
+              }
+            ],
+            "itemEncoding": {
+              "contentType": "text/css,text/javascript,image/*",
+              "headers": {
+                "Content-ID": {
+                  "$ref": "#/components/headers/RFC2557NoContentId"
+                },
+                "Content-Location": {
+                  "$ref": "#/components/headers/RFC2557ContentLocation"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
