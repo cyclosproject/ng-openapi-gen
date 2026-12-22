@@ -7,7 +7,7 @@ import { filter, map } from 'rxjs/operators';
 import { {{@root.responseClass}} } from '{{pathToRoot}}{{@root.responseFile}}';
 import { {{@root.requestBuilderClass}} } from '{{pathToRoot}}{{@root.requestBuilderFile}}';
 
-{{#imports}}import { {{{typeName}}}{{#useAlias}} as {{{qualifiedName}}}{{/useAlias}} } from '{{{@root.pathToRoot}}}{{{fullPath}}}';
+{{#imports}}import { {{{typeName}}}{{#useAlias}} as {{{qualifiedName}}}{{/useAlias}} } from {{{jsStringConcat @root.pathToRoot fullPath}}};
 {{/imports}}
 
 export interface {{paramsType}} {
@@ -20,18 +20,18 @@ export interface {{paramsType}} {
 }
 
 export function {{importName}}(http: HttpClient, rootUrl: string, params{{^operation.parametersRequired}}?{{/operation.parametersRequired}}: {{paramsType}}, context?: HttpContext): Observable<{{@root.responseClass}}<{{{resultType}}}>> {
-  const rb = new {{@root.requestBuilderClass}}(rootUrl, {{importName}}.PATH, '{{operation.method}}');
+  const rb = new {{@root.requestBuilderClass}}(rootUrl, {{importName}}.PATH, {{{jsString operation.method}}});
   if (params) {
 {{#operation.parameters}}
-    rb.{{in}}('{{{name}}}', params{{{varAccess}}}, {{{parameterOptions}}});
+    rb.{{in}}({{{jsString name}}}, params{{{varAccess}}}, {{{parameterOptions}}});
 {{/operation.parameters}}
 {{#requestBody}}
-    rb.body(params.body, '{{{mediaType}}}');
+    rb.body(params.body, {{{jsString mediaType}}});
 {{/requestBody}}
   }
 
   return http.request(
-    rb.build({ responseType: '{{{responseType}}}', accept: '{{{accept}}}', context })
+    rb.build({ responseType: {{{jsString responseType}}}, accept: {{{jsString accept}}}, context })
   ).pipe(
     filter((r: any): r is HttpResponse<any> => r instanceof HttpResponse),
     map((r: HttpResponse<any>) => {
@@ -40,4 +40,4 @@ export function {{importName}}(http: HttpClient, rootUrl: string, params{{^opera
   );
 }
 
-{{importName}}.PATH = '{{{operation.path}}}';
+{{importName}}.PATH = {{{jsString operation.path}}};

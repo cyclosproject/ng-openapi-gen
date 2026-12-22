@@ -1,5 +1,4 @@
-import jsesc from 'jsesc';
-import { enumName } from './gen-utils';
+import { ensureNotReserved, enumName, jsString, tsLiteral } from './gen-utils';
 import { Options } from './options';
 
 /**
@@ -12,18 +11,20 @@ export class EnumValue {
 
   constructor(public type: string, name: string | undefined, description: string | undefined, _value: any, public options: Options) {
     const value = String(_value);
-    this.name = name || enumName(value, options);
+    const providedName = name == null ? '' : String(name);
+    const initialName = providedName || enumName(value, options);
+    const memberName = /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(initialName)
+      ? initialName
+      : enumName(initialName || value, options);
+    this.name = ensureNotReserved(memberName || '_');
     this.description = description || this.name;
-    if (this.name === '') {
-      this.name = '_';
-    }
     if (this.description === '') {
       this.description = this.name;
     }
     if (type === 'string') {
-      this.value = `'${jsesc(value)}'`;
+      this.value = jsString(value);
     } else {
-      this.value = value;
+      this.value = tsLiteral(_value);
     }
   }
 }

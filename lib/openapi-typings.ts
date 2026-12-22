@@ -69,18 +69,24 @@ export function isNullable(schema: SchemaObject): boolean {
   return false;
 }
 
+const VALID_SCHEMA_TYPES = ['string', 'number', 'integer', 'boolean', 'array', 'object', 'null'];
+
 /**
- * Safely extracts the type from a schema object
+ * Safely extracts the type from a schema object.
+ * Unknown or malformed type names are ignored so they can never be emitted as TypeScript code.
  */
 export function getSchemaType(schema: SchemaObject): string | string[] {
   if ('type' in schema && schema.type) {
     if (Array.isArray(schema.type)) {
-      // OpenAPI 3.1 style - return all types for union handling
+      // OpenAPI 3.1 style - return only valid types
+      const types = schema.type.filter(type => typeof type === 'string' && VALID_SCHEMA_TYPES.includes(type));
+      return types.length > 0 ? types : undefined as any;
+    }
+    if (typeof schema.type === 'string' && VALID_SCHEMA_TYPES.includes(schema.type)) {
       return schema.type;
     }
-    return schema.type;
   }
-  // Return undefined for schemas without explicit type
+  // Return undefined for schemas without a valid explicit type
   // This allows the caller to determine the appropriate default behavior
   return undefined as any;
 }

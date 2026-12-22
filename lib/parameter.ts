@@ -22,11 +22,12 @@ export class Parameter {
   specific = false;
 
   constructor(public spec: ParameterObject, options: Options, openApi: OpenAPIObject) {
-    this.name = spec.name;
+    this.name = spec.name == null ? '' : String(spec.name);
     this.var = escapeId(this.name);
     this.varAccess = this.var.includes('\'') ? `[${this.var}]` : `.${this.var}`;
     this.tsComments = tsComments(spec.description || '', 0, spec.deprecated);
-    this.in = (spec.in || 'query') as ParameterLocation;
+    const location = (spec as any).in || 'query';
+    this.in = (['query', 'header', 'path', 'cookie'].includes(location) ? location : 'query') as ParameterLocation;
     this.required = this.in === 'path' || spec.required || false;
     this.type = tsType(spec.schema, options, openApi);
     this.style = spec.style;

@@ -57,14 +57,50 @@ export function modelFile(name: string, options: Options): string {
 }
 
 /**
+ * Returns a safely quoted TypeScript string literal for the given value.
+ * Escapes quotes, backslashes, control characters and line separators.
+ */
+export function jsString(value: unknown): string {
+  const text = value == null ? '' : String(value);
+  return `'${jsesc(text)}'`;
+}
+
+/**
+ * Returns a safely serialized TypeScript literal for a primitive value.
+ * Non-primitive values are rendered as `any` instead of being emitted as code.
+ */
+export function tsLiteral(value: unknown): string {
+  if (typeof value === 'string') {
+    return jsString(value);
+  } else if (typeof value === 'number') {
+    return Number.isFinite(value) ? String(value) : jsString(String(value));
+  } else if (typeof value === 'boolean') {
+    return String(value);
+  } else if (value === null) {
+    return 'null';
+  } else {
+    return 'any';
+  }
+}
+
+/**
  * Returns the namespace path, that is, the part before the last '.' split by '/' instead of '.'.
+ * Each namespace segment is sanitized so schema and tag names cannot inject into paths or imports.
  * If there's no namespace, returns undefined.
  */
 export function namespace(name: string): string | undefined {
   name = name.replace(/^\.+/g, '');
   name = name.replace(/\.+$/g, '');
   const pos = name.lastIndexOf('.');
-  return pos < 0 ? undefined : name.substring(0, pos).replace(/\./g, '/');
+  if (pos < 0) {
+    return undefined;
+  }
+  const namespacePath = name.substring(0, pos)
+    .split(/[./]+/)
+    .map(part => toBasicChars(part))
+    .filter(part => part.length > 0)
+    .join('/');
+  return namespacePath.length > 0 ? namespacePath : undefined;
 }
 
 const RESERVED_KEYWORDS = ['abstract', 'arguments', 'await', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'double', 'else', 'enum', 'eval', 'export', 'extends', 'false', 'final', 'finally', 'float', 'for', 'function', 'goto', 'if', 'implements', 'import', 'in', 'instanceof', 'int', 'interface', 'let', 'long', 'native', 'new', 'null', 'package', 'private', 'protected', 'public', 'return', 'short', 'static', 'super', 'switch', 'synchronized', 'this', 'throw', 'throws', 'transient', 'true', 'try', 'typeof', 'var', 'void', 'volatile', 'while', 'with', 'yield'];
@@ -174,7 +210,7 @@ export function escapeId(name: string) {
   if (/^[a-zA-Z]\w*$/.test(name)) {
     return name;
   } else {
-    return `'${name.replace(/\'/g, '\\\'')}'`;
+    return jsString(name);
   }
 }
 
@@ -306,7 +342,7 @@ function rawTsType(schema: SchemaObject, options: Options, openApi: OpenAPIObjec
     for (const baseSchema of allOf) {
       const discriminators = findAllDiscriminators(baseSchema, schema, openApi);
       for (const discriminator of discriminators) {
-        result += `'${discriminator.propName}': '${discriminator.value}';\n`;
+        result += `${jsString(discriminator.propName)}: ${jsString(discriminator.value)};\n`;
       }
     }
 
@@ -318,7 +354,7 @@ function rawTsType(schema: SchemaObject, options: Options, openApi: OpenAPIObjec
       if ((property as SchemaObject).description) {
         result += tsComments((property as SchemaObject).description, 0, (property as SchemaObject).deprecated);
       }
-      result += `'${propName}'`;
+      result += jsString(propName);
       const propRequired = required && required.includes(propName);
       if (!propRequired) {
         result += '?';
@@ -342,11 +378,11 @@ function rawTsType(schema: SchemaObject, options: Options, openApi: OpenAPIObjec
   const enumValues = schema.enum || ((schema as any).const ? [(schema as any).const] : []);
   if (enumValues.length > 0) {
     if (type === 'number' || type === 'integer' || type === 'boolean') {
-      return enumValues.filter(v => v !== null).join(' | ');
+      return enumValues.filter(v => v !== null).map(tsLiteral).join(' | ');
     } else {
       // A null value in an enum is rendered as the `null` type, not as the string 'null'.
       // See https://github.com/cyclosproject/ng-openapi-gen/issues/409
-      return enumValues.map(v => v === null ? 'null' : `'${jsesc(v)}'`).join(' | ');
+      return enumValues.map(v => v === null ? 'null' : tsLiteral(v)).join(' | ');
     }
   }
 

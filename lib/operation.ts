@@ -1,6 +1,6 @@
 import { last, upperFirst } from 'lodash';
 import { Content } from './content';
-import { resolveRef, typeName } from './gen-utils';
+import { methodName as toMethodName, resolveRef, typeName } from './gen-utils';
 import { Logger } from './logger';
 import {
   OpenAPIObject,
@@ -53,10 +53,10 @@ export class Operation {
     public options: Options) {
 
     this.logger = new Logger(options.silent);
-    this.path = this.path.replace(/\'/g, '\\\'');
     this.tags = spec.tags || [];
     this.pathVar = `${upperFirst(id)}Path`;
-    this.methodName = (spec as any)['x-operation-name'] || this.id;
+    const customMethodName = (spec as any)['x-operation-name'];
+    this.methodName = customMethodName ? toMethodName(String(customMethodName)) || this.id : this.id;
 
     // Add both the common and specific parameters
     const allParams = [
@@ -117,8 +117,11 @@ export class Operation {
         }
         param = param as ParameterObject;
 
-        if (param.in === 'cookie') {
+        const location = (param as any).in || 'query';
+        if (location === 'cookie') {
           this.logger.warn(`Ignoring cookie parameter ${this.id}.${param.name} as cookie parameters cannot be sent in XmlHttpRequests.`);
+        } else if (!['query', 'header', 'path'].includes(location)) {
+          this.logger.warn(`Ignoring parameter ${this.id}.${param.name} with invalid location '${location}'.`);
         } else if (!this.paramIsExcluded(param)) {
           const parameter = new Parameter(param as ParameterObject, this.options, this.openApi);
           parameter.specific = specific;

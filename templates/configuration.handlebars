@@ -22,7 +22,7 @@ export function provide{{configurationClass}}(rootUrl: string) {
   providedIn: 'root',
 })
 export class {{configurationClass}} {
-  rootUrl: string = '{{{rootUrl}}}';
+  rootUrl: string = {{{jsString rootUrl}}};
 }
 
 {{#if moduleClass}}

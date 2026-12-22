@@ -1,5 +1,6 @@
 import fs from 'fs';
 import * as Handlebars from 'handlebars';
+import { jsString } from './gen-utils';
 import { Options } from './options';
 
 /**
@@ -8,6 +9,14 @@ import { Options } from './options';
 export class HandlebarsManager {
 
   public instance: typeof Handlebars = Handlebars;
+
+  constructor() {
+    this.instance.registerHelper('jsString', (value: unknown) => jsString(value));
+    this.instance.registerHelper('jsStringConcat', (...parts: any[]) => {
+      parts.pop();
+      return jsString(parts.map(part => part == null ? '' : String(part)).join(''));
+    });
+  }
 
   public readCustomJsFile(options: Options): void {
     const customDir = options.templates || '';
