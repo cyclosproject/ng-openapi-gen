@@ -9,7 +9,8 @@ import {
   PathItemObject,
   PathsObject,
   ReferenceObject,
-  SchemaObject
+  SchemaObject,
+  isArraySchemaObject
 } from './openapi-typings';
 import fs from 'fs-extra';
 import os from 'os';
@@ -424,7 +425,7 @@ export class NgOpenApiGen {
       Array.prototype.push.apply(result, this.allReferencedNames(schema.additionalProperties));
     }
     // Type guard for ArraySchemaObject (has items property)
-    if ('type' in schema && schema.type === 'array' && 'items' in schema) {
+    if (isArraySchemaObject(schema) && 'items' in schema) {
       Array.prototype.push.apply(result, this.allReferencedNames(schema.items));
     }
     return result;
