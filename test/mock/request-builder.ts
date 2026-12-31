@@ -10,12 +10,18 @@ import { Blob, FormData, HttpRequest, HttpParameterCodec, HttpParams, HttpHeader
  * values. See https://github.com/angular/angular/issues/18261
  */
 class ParameterCodec implements HttpParameterCodec {
+  /**
+   * Maps values holding several delimited items to their encoded form. HttpParams only
+   * passes the joined string, where separators can't be told apart from the item content.
+   */
+  readonly delimitedValues = new Map<string, string>();
+
   encodeKey(key: string): string {
     return encodeURIComponent(key);
   }
 
   encodeValue(value: string): string {
-    return encodeURIComponent(value);
+    return this.delimitedValues.get(value) ?? encodeURIComponent(value);
   }
 
   decodeKey(key: string): string {
@@ -26,7 +32,6 @@ class ParameterCodec implements HttpParameterCodec {
     return decodeURIComponent(value);
   }
 }
-const ParameterCodecInstance = new ParameterCodec();
 
 /**
  * Defines the options for appending a parameter
@@ -134,7 +139,7 @@ class QueryParameter extends Parameter {
     super(name, value, options, 'form', true);
   }
 
-  append(params: HttpParams): HttpParams {
+  append(params: HttpParams, codec: ParameterCodec): HttpParams {
     if (this.value instanceof Array) {
       // Array serialization
       if (this.options.explode) {
@@ -145,7 +150,7 @@ class QueryParameter extends Parameter {
         const separator = this.options.style === 'spaceDelimited'
           ? ' ' : this.options.style === 'pipeDelimited'
             ? '|' : ',';
-        return params.append(this.name, this.serializeValue(this.value, separator));
+        params = this.appendDelimited(params, codec, this.value, separator);
       }
     } else if (this.value !== null && typeof this.value === 'object') {
       // Object serialization
@@ -175,13 +180,24 @@ class QueryParameter extends Parameter {
             array.push(propVal);
           }
         }
-        params = params.append(this.name, this.serializeValue(array));
+        params = this.appendDelimited(params, codec, array, ',');
       }
     } else if (this.value !== null && this.value !== undefined) {
       // Plain value
       params = params.append(this.name, this.serializeValue(this.value));
     }
     return params;
+  }
+
+  /**
+   * Appends a single parameter with all items, encoding each item but not the separators between them
+   */
+  private appendDelimited(params: HttpParams, codec: ParameterCodec, items: any[], separator: string): HttpParams {
+    const value = this.serializeValue(items, separator);
+    // A space is not valid in an URL, so it is encoded even as separator
+    const encodedSeparator = separator === ' ' ? '%20' : separator;
+    codec.delimitedValues.set(value, items.map(v => encodeURIComponent(this.serializeValue(v))).join(encodedSeparator));
+    return params.append(this.name, value);
   }
 }
 
@@ -335,11 +351,12 @@ export class RequestBuilder {
     const url = this.rootUrl + path;
 
     // Query parameters
+    const codec = new ParameterCodec();
     let httpParams = new HttpParams({
-      encoder: ParameterCodecInstance
+      encoder: codec
     });
     for (const queryParam of this._query.values()) {
-      httpParams = queryParam.append(httpParams);
+      httpParams = queryParam.append(httpParams, codec);
     }
 
     // Header parameters

@@ -66,6 +66,25 @@ describe('Request builder', () => {
     }
   });
 
+  it('Query parameter, encodes separators inside items only once', () => {
+    const queryString = (value: any, options?: { style?: string, explode?: boolean }) => {
+      const rb = new RequestBuilder('http://localhost/api', '/operation', 'get');
+      rb.query('p', value, options);
+      return String(rb.build().options.params);
+    };
+    // Not exploded: separators between items are kept
+    expect(queryString(['a,b', 'c'], { explode: false })).toBe('p=a%2Cb,c');
+    expect(queryString(['a|b', 'c'], { style: 'pipeDelimited', explode: false })).toBe('p=a%7Cb|c');
+    expect(queryString(['a', 'b'], { style: 'spaceDelimited', explode: false })).toBe('p=a%20b');
+    expect(queryString({ k: 'x,y' }, { explode: false })).toBe('p=k,x%2Cy');
+    expect(queryString(['a+b&c=d', '100%', 'é'], { explode: false })).toBe('p=a%2Bb%26c%3Dd,100%25,%C3%A9');
+    expect(queryString(['a', null, 1], { explode: false })).toBe('p=a,,1');
+    // Exploded and plain values
+    expect(queryString(['a,b', 'c'])).toBe('p=a%2Cb&p=c');
+    expect(queryString({ k: 'x,y' }, { style: 'deepObject' })).toBe('p%5Bk%5D=x%2Cy');
+    expect(queryString('a,b')).toBe('p=a%2Cb');
+  });
+
   it('Path parameter, string value', () => {
     const rb = new RequestBuilder('http://localhost/api', '/operation/{p1}/{p2}/{p3}', 'post');
     rb.path('p1', 'a');
