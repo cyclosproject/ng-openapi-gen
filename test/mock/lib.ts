@@ -71,8 +71,16 @@ abstract class ParamContainer<T> {
 }
 
 export class HttpParams extends ParamContainer<string> {
-  constructor(_options?: HttpParamsOptions) {
+  constructor(private options?: HttpParamsOptions) {
     super();
+  }
+
+  toString(): string {
+    const encodeKey = (key: string) => this.options?.encoder?.encodeKey(key) ?? key;
+    const encodeValue = (value: string) => this.options?.encoder?.encodeValue(value) ?? value;
+    return this.keys()
+      .map(key => (this.getAll(key) || []).map(value => `${encodeKey(key)}=${encodeValue(value)}`).join('&'))
+      .join('&');
   }
 }
 
