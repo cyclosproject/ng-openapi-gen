@@ -1,4 +1,4 @@
-import { ensureNotReserved, enumName, jsString, tsLiteral } from './gen-utils';
+import { ensureNotReserved, enumName, jsString, tsComments, tsLiteral } from './gen-utils';
 import { Options } from './options';
 
 /**
@@ -8,6 +8,7 @@ export class EnumValue {
   name: string;
   value: string;
   description: string;
+  tsComments: string;
 
   constructor(public type: string, name: string | undefined, description: string | undefined, _value: any, public options: Options) {
     const value = String(_value);
@@ -21,6 +22,9 @@ export class EnumValue {
     if (this.description === '') {
       this.description = this.name;
     }
+    // Only an explicitly provided description is rendered as a comment;
+    // tsComments() returns just the indentation when there is none.
+    this.tsComments = tsComments(description?.trim() ? description : undefined, 1);
     if (type === 'string') {
       this.value = jsString(value);
     } else {

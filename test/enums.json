@@ -17,6 +17,59 @@
           "butter_pecan",
           "COKE light"
         ]
+      },
+      "UserStatus" : {
+        "description" : "Indicates the status of the user account",
+        "type" : "string",
+        "enum" : [
+          "ON",
+          "OFF",
+          "BAN"
+        ],
+        "x-enum-descriptions" : {
+          "ON" : "User account activated",
+          "OFF" : "User account deactivated"
+        }
+      },
+      "Priority" : {
+        "type" : "integer",
+        "enum" : [
+          1,
+          2,
+          3
+        ],
+        "x-enumNames" : [
+          "Low",
+          "Medium",
+          "High"
+        ],
+        "x-enum-descriptions" : [
+          "Can wait",
+          "Should be done soon",
+          "Do it now"
+        ]
+      },
+      "AccountState" : {
+        "type" : "string",
+        "enum" : [
+          "active",
+          "suspended"
+        ],
+        "x-enumDescriptions" : {
+          "active" : "The account can be used",
+          "suspended" : "The account is temporarily blocked"
+        }
+      },
+      "SpiceLevel" : {
+        "type" : "string",
+        "enum" : [
+          "mild",
+          "hot"
+        ],
+        "x-enumDescriptions" : [
+          "Barely spicy",
+          "Very spicy"
+        ]
       }
     }
   },
